@@ -3,6 +3,21 @@
 # ----------------------------------------------------------
 
 # ----------------------------------------------------------
+# GUI SETUP (NEW)
+# ----------------------------------------------------------
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+
+$result = [System.Windows.Forms.MessageBox]::Show(
+    "Shut down PC after backup is complete?",
+    "Plex Backup",
+    [System.Windows.Forms.MessageBoxButtons]::YesNo,
+    [System.Windows.Forms.MessageBoxIcon]::Question
+)
+
+$ShutdownAfter = ($result -eq [System.Windows.Forms.DialogResult]::Yes)
+
+# ----------------------------------------------------------
 # LOGGING SETUP
 # ----------------------------------------------------------
 $LogFile = "H:\My Drive\Backups\Plex media server\backup_log.txt"
@@ -95,7 +110,6 @@ try {
     $DbFiles = Get-ChildItem $TempDb
     Log "Copied $($DbFiles.Count) DB files"
 
-    # Integrity check
     Log "Running integrity check..."
     $MainDb = Join-Path $TempDb "com.plexapp.plugins.library.db"
 
@@ -111,7 +125,6 @@ try {
 
     Log "Integrity OK" "Green"
 
-    # Compress DB
     Log "Compressing database (live output below)..."
     & "$SevenZip" a -tzip "`"$DbZipRam`"" "`"$TempDb\*`"" -mx=9
 
@@ -124,7 +137,6 @@ try {
 
     Log "DB backup complete: $DbZipFinal" "Green"
 
-    # Cleanup old DB backups
     Log "Cleaning old DB backups (keep 3)..."
     Get-ChildItem $DbBackupDest -Filter "plex_db_*.zip" |
     Sort-Object LastWriteTime -Descending |
@@ -180,5 +192,17 @@ finally {
 
     Log ""
     Log "Backup script finished" "Cyan"
-    Pause
+
+    # ------------------------------------------------------
+    # OPTIONAL SHUTDOWN (NEW)
+    # ------------------------------------------------------
+    if ($ShutdownAfter) {
+        Log "Shutdown requested. Shutting down in 15 seconds..." "Yellow"
+        Start-Sleep 15
+        Stop-Computer -Force
+    }
+    else {
+        Log "Shutdown skipped" "DarkGray"
+        Pause
+    }
 }
